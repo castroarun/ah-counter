@@ -319,7 +319,7 @@ try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');if(p.type)$('#s-
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
 function aiStatus(){const el=document.getElementById('ai-status');if(el)el.textContent=LS('ahc-key')?'AI check: on':'AI check: off. Add your free Gemini key in “Free AI check” below.'}
 function keyUI(){const k=LS('ahc-key');$('#k-state').textContent=k?'Key saved ✓':'Not set';aiStatus();$('#k-key').value='';$('#k-key').placeholder=k?'Key saved — paste to replace':'Paste Gemini API key'}
-$('#k-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#k-key').value.trim();if(!v){if(LS('ahc-key')){LS('ahc-key',null);LS('ahc-model',null);toast('Key removed')}keyUI();return}LS('ahc-key',v);LS('ahc-model',null);keyUI();toast('Key saved')});
+$('#k-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#k-key').value.trim();if(/^sk-ant/i.test(v)){toast('That’s a Claude key. Paste it under Claude coach instead.');return}if(!v){if(LS('ahc-key')){LS('ahc-key',null);LS('ahc-model',null);toast('Key removed')}keyUI();return}LS('ahc-key',v);LS('ahc-model',null);keyUI();toast('Key saved')});
 keyUI();
 
 /* ---------- Gemini AI ---------- */
@@ -1008,7 +1008,7 @@ function setCPrefs(p){LS('ahc-cprefs',JSON.stringify(Object.assign(cPrefs(),p)))
 const cModel=()=>CL_MODELS[cPrefs().model]?cPrefs().model:'claude-fable-5-2';
 const cAuto=()=>cPrefs().auto!==false;
 function cKeyUI(){const k=LS('ahc-ckey');$('#c-state').textContent=k?'Key saved ✓':'Not set';$('#c-key').value='';$('#c-key').placeholder=k?'Key saved — paste to replace':'Paste Claude API key';$('#c-model').value=cModel();$('#c-auto').checked=cAuto()}
-$('#c-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#c-key').value.trim();if(!v){if(LS('ahc-ckey')){LS('ahc-ckey',null);toast('Claude key removed')}cKeyUI();return}LS('ahc-ckey',v);cKeyUI();toast('Claude key saved')});
+$('#c-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#c-key').value.trim();if(/^AIza/.test(v)){toast('That’s a Gemini key. Paste it under Free AI check instead.');return}if(!v){if(LS('ahc-ckey')){LS('ahc-ckey',null);toast('Claude key removed')}cKeyUI();return}LS('ahc-ckey',v);cKeyUI();toast('Claude key saved')});
 $('#c-model').addEventListener('change',e=>setCPrefs({model:e.target.value}));
 $('#c-auto').addEventListener('change',e=>setCPrefs({auto:e.target.checked}));
 cKeyUI();
