@@ -74,7 +74,7 @@ body.live-g .fb,body.live-a .fb,body.live-r .fb{background:rgba(14,17,22,.55)}
 .tile .meta .t{font-size:14px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .tile .tdel{width:36px;height:36px;border:none;background:none;color:#6B7280;display:flex;align-items:center;justify-content:center;flex:none}
 details.fold summary::-webkit-details-marker{display:none}
-details.fold .chev{transition:transform .2s;color:var(--muted)}details.fold[open] .chev{transform:rotate(180deg)}
+details.fold .chev{transition:transform .2s;color:var(--muted)}details.fold[open] .chev{transform:rotate(180deg)}details.cfold .chev{transition:transform .2s;color:var(--muted)}details.cfold[open] .chev{transform:rotate(180deg)}details.cfold summary::-webkit-details-marker{display:none}
 #v-live{gap:12px}
 #v-live .ringbox{width:168px;height:168px;margin:0 auto}
 #v-live .ringbox svg{width:100%;height:100%}
@@ -204,6 +204,17 @@ nav button.on{color:var(--accent)}
       <button class="btn sm" style="width:auto;padding:0 16px">Save</button>
     </form>
     <p class="lab" style="margin:0">The key stays on this device. On Google's free tier, audio you send may be used to improve Google's products.</p>
+    </div></details>
+  <details class="card fold" data-fold="claude"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px;gap:10px"><h2>Claude coach</h2><span style="display:flex;align-items:center;gap:8px"><span class="lab" id="c-state">Not set</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">
+    <p class="note" style="margin:0">After the Gemini check, Claude reads your transcript and coaches you: better ways to open, your own speech with fixes, a full model version of the speech (adding ideas where yours were thin) and better closings. Uses the monthly API credits in your Claude Max plan. Create a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent)">platform.claude.com</a> and paste it here.</p>
+    <form id="c-form" class="row" style="gap:8px">
+      <input type="password" id="c-key" placeholder="Paste Claude API key" aria-label="Claude API key" autocomplete="off">
+      <button class="btn sm" style="width:auto;padding:0 16px">Save</button>
+    </form>
+    <label style="display:flex;flex-direction:column;gap:6px"><span class="lab">Model</span><select id="c-model"><option value="claude-fable-5-2">Claude Fable 5.2 (best)</option><option value="claude-opus-5-5">Claude Opus 5.5 (faster, half the cost)</option></select></label>
+    <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:#E5E7EB;min-height:32px"><input type="checkbox" id="c-auto" style="width:20px;height:20px;accent-color:#F5A524"> Coach automatically after each AI check</label>
+    <p class="lab" style="margin:0">Roughly 20–40 US cents per coaching on Fable 5.2, so your $100 monthly credit covers a few hundred. When the credit runs out, coaching simply stops until it renews; nothing is charged to your card. The key stays on this device. Claude can’t listen to audio, so Gemini still does the listening.</p>
     </div></details>
   <p class="lab" style="text-align:center;margin:0">Recordings and your key stay on this device only.</p>
 </section>
@@ -823,6 +834,7 @@ async function startAI(id){
     const out=await Promise.race([runAI(s,step=>{aiState[id].step=step;const el=document.getElementById('st-step');if(el&&currentId===id)el.textContent=step},ctrl.signal),cap]);
     const t0=aiState[id].t0;out.tookSec=Math.round((Date.now()-t0)/1000);const fresh=await load(id);if(!fresh)return;fresh.ai=out;fresh.aiError=null;if(fresh.autoTitle&&out.title&&!/^untitled$/i.test(out.title.trim()))fresh.title=String(out.title).trim().replace(/^["“”']+|["“”'.]+$/g,'').slice(0,60);await save(fresh);aiState[id]={busy:false};
     if(currentId===id&&current==='report')renderReport(fresh);
+    if(LS('ahc-ckey')&&cAuto())startCoach(id);
   }catch(e){
     let msg=e.message;
     if(msg==='ABORTED')msg=ctrl.cap?`Stopped after ${fmtShort(capFor(s)/1000)}: ${aiState[id]&&aiState[id].step?'it was still on \u201c'+aiState[id].step.replace(/\u2026$/,'')+'\u201d. ':''}Your connection may be too slow right now, or Google is busy. Try on Wi-Fi and tap Try again.`:'You stopped the check. Tap Try again whenever you’re ready.';
@@ -921,6 +933,7 @@ function renderReport(s){
   if(T&&T.r&&timingTxt!=='Qualified')tips.push([timingTxt,`Aim to finish between ${fmtShort(T.g)} and ${fmtShort(T.r)}. You finished at ${fmtShort(d)}.`]);
   if(rate>3)tips.unshift(['Swap fillers for silence','When you feel a filler coming, close your mouth and pause instead. A pause sounds confident; a filler sounds unsure.']);
   h+=aiCard(s,AI,d,tips);
+  h+=coachCard(s);
   if(tips.length)h+=`<div class="card"><h2>Focus for next time</h2>${tips.slice(0,3).map(([a,b])=>`<div class="tip"><b>${esc(a)}</b>${esc(b)}</div>`).join('')}</div>`;
   const imp=(s.type==='tt'||s.type==='rw')&&s.topic;
   const REP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
@@ -931,7 +944,8 @@ function renderReport(s){
   const au=$('#r-audio');
   const seek=t=>{if(!au)return;try{au.currentTime=Math.max(0,t-1.5);au.play().catch(()=>{})}catch(e){}};
   $('#r-body').querySelectorAll('.mk,.jump').forEach(el=>el.addEventListener('click',()=>seek(+el.dataset.t)));
-  document.querySelectorAll('#ai-run,#ai-run2,#r-reeval').forEach(ab=>ab.addEventListener('click',async()=>{const cur=aiState[s.id];if(cur&&cur.busy){if(cur.ctrl)cur.ctrl.abort();return}if(!LS('ahc-key')){show('setup');setTimeout(()=>{$('#k-key').scrollIntoView({block:'center'});$('#k-key').focus()},100);return}if((aiState[s.id]||{}).busy)return;aiState[s.id]=null;s.ai=null;s.aiError=null;if(s.analysis&&s.analysis.error)s.analysis=null;await save(s);if(!s.analysis){openReport(s.id);return}startAI(s.id)}));
+  document.querySelectorAll('#ai-run,#ai-run2,#r-reeval').forEach(ab=>ab.addEventListener('click',async()=>{const cur=aiState[s.id];if(cur&&cur.busy){if(cur.ctrl)cur.ctrl.abort();return}if(!LS('ahc-key')){show('setup');setTimeout(()=>{$('#k-key').scrollIntoView({block:'center'});$('#k-key').focus()},100);return}if((aiState[s.id]||{}).busy)return;aiState[s.id]=null;s.ai=null;s.aiError=null;s.coach=null;s.coachError=null;if(s.analysis&&s.analysis.error)s.analysis=null;await save(s);if(!s.analysis){openReport(s.id);return}startAI(s.id)}));
+  bindCoach(s);
   $('#r-del').addEventListener('click',()=>askDelete(s.id,dispTitle(s),()=>show('lib')));
   const ra=$('#r-again');if(ra)ra.addEventListener('click',()=>{$('#s-title').value=s.autoTitle?'':s.title;$('#s-type').value=s.type;show('setup')});
   const goAgain=same=>{$('#s-title').value='';$('#s-type').value=s.type;ttShowCard();$('#tt-fw').value=s.framework||'';forcedTopic=same?s.topic:null;$('#b-start').click()};
@@ -985,6 +999,149 @@ function aiCard(s,AI,d,tips){
   <div style="display:flex;flex-direction:column;gap:8px"><h2>Transcript</h2><div class="transcript">${parts||'<span class="lab">No speech detected.</span>'}</div></div>
   <div class="row"><span class="lab">AI can miss or mis-hear a few fillers.</span>${AI.tookSec?`<span class="lab mono">Took ${fmtShort(AI.tookSec)}</span>`:''}</div></div>`;
 }
+
+/* ---------- Claude coach (adds to the Gemini report; never changes it) ---------- */
+const CL_MODELS={'claude-fable-5-2':'Claude Fable 5.2','claude-opus-5-5':'Claude Opus 5.5'};
+const CL_PRICE={'claude-fable-5-2':[8,40],'claude-opus-5-5':[4,20]};
+function cPrefs(){try{return JSON.parse(localStorage.getItem('ahc-cprefs')||'{}')}catch(e){return{}}}
+function setCPrefs(p){LS('ahc-cprefs',JSON.stringify(Object.assign(cPrefs(),p)))}
+const cModel=()=>CL_MODELS[cPrefs().model]?cPrefs().model:'claude-fable-5-2';
+const cAuto=()=>cPrefs().auto!==false;
+function cKeyUI(){const k=LS('ahc-ckey');$('#c-state').textContent=k?'Key saved ✓':'Not set';$('#c-key').value='';$('#c-key').placeholder=k?'Key saved — paste to replace':'Paste Claude API key';$('#c-model').value=cModel();$('#c-auto').checked=cAuto()}
+$('#c-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#c-key').value.trim();if(!v){if(LS('ahc-ckey')){LS('ahc-ckey',null);toast('Claude key removed')}cKeyUI();return}LS('ahc-ckey',v);cKeyUI();toast('Claude key saved')});
+$('#c-model').addEventListener('change',e=>setCPrefs({model:e.target.value}));
+$('#c-auto').addEventListener('change',e=>setCPrefs({auto:e.target.checked}));
+cKeyUI();
+
+const COACH_SCHEMA=(()=>{const o=(props,req)=>({type:'object',additionalProperties:false,required:req||Object.keys(props),properties:props});const S={type:'string'},B={type:'boolean'};
+  return o({summary:S,
+    openings:{type:'array',items:o({style:S,line:S,why:S})},
+    coached:{type:'array',items:o({part:S,you_said:S,issue:S,better:S,added:B})},
+    model_speech:{type:'array',items:o({part:S,text:S,added:B})},
+    closings:{type:'array',items:o({style:S,line:S})},
+    drills:{type:'array',items:o({title:S,how:S})}})})();
+
+function coachWords(s){const T=s.timing;let sec;if(T&&T.r)sec=(T.a+T.r)/2;else sec=Math.max(60,Math.min(420,s.duration||90));return {sec,words:Math.round(sec*130/60)}}
+function coachFindings(AI){const L=[];const r=(n,o)=>{if(o&&o.status)L.push(`- ${n}: ${o.status}${o.note?' ('+o.note+')':''}`)};
+  if(AI.framework){const F=AI.framework;L.push(`Framework detected: ${F.name||'PREP'} (fits: ${F.fits?'yes':'no'})`);r('Opening',F.opening);(F.steps||[]).forEach(x=>r(x.step,x));r('Closing',F.closing)}
+  else if(AI.structure){const S=AI.structure;['opening','main_points','transitions','conclusion','takeaway'].forEach(k=>r(k.replace('_',' '),S[k]))}
+  if(AI.body){const b=AI.body;['eye_contact','gestures','posture','expression'].forEach(k=>r(k.replace('_',' '),b[k]))}
+  return L.join('\n')}
+function buildCoach(s){
+  const AI=s.ai||{};const imp=s.type==='tt'||s.type==='rw';const tw=coachWords(s);const tn=TYPES[s.type]?TYPES[s.type].name:'Practice';
+  const fw=s.framework||(imp?((AI.framework&&AI.framework.fits&&AI.framework.name)||'PREP'):'');
+  const steps=fw&&FW_STEPS[fw]?FW_STEPS[fw]:null;
+  const wpm=Math.round((AI.word_count||0)/Math.max((s.duration||1)/60,0.1));
+  const system=`You are an experienced, warm and direct Toastmasters speech coach. You coach on content and structure: what to say and in what order. Delivery numbers are given only as context.
+Rules:
+- Write in plain, spoken English the speaker could say out loud. Short sentences. No jargon, no emojis.
+- Keep the speaker's own ideas, opinions and voice wherever they work. Improve them; don't replace them for the sake of it.
+- Where the speech is thin, off-topic, empty or missing a part, supply the missing substance yourself (a reason, a concrete example, a short story, a closing line) and mark it added=true. Write added personal stories as a believable example the speaker can swap for their own; never claim facts about the real speaker.
+- Never include filler words in your rewritten lines.
+- Quote the speaker briefly (under 25 words), cleaned of fillers, in you_said. If they said nothing for that part, write "(nothing)".
+- Be specific to this topic. No generic advice that could fit any speech.`;
+  const user=`SPEECH TYPE: ${tn}${s.topic?`\n${s.type==='rw'?'RANDOM WORD':'TOPIC'}: ${s.topic}`:(s.title&&!s.autoTitle?`\nTITLE: ${s.title}`:'')}
+DURATION: ${fmtShort(s.duration||0)}${s.timing&&s.timing.r?` (target window ${fmtShort(s.timing.g)}–${fmtShort(s.timing.r)})`:''}, about ${wpm} words a minute.
+${fw?`FRAMEWORK TO COACH TOWARDS: ${fw}${steps?' ('+steps.join(' → ')+')':''}${s.framework?' — the speaker chose this.':' — the default for impromptu speeches.'}`:'STRUCTURE TO COACH TOWARDS: a hook opening, 2–3 clear points with transitions, a conclusion and one takeaway.'}
+
+WHAT THE FIRST CHECK FOUND (keep consistent with it; you add rewrites and examples):
+${coachFindings(AI)||'(no findings)'}
+
+TRANSCRIPT (fillers marked [[like this]]):
+${String(AI.transcript||'').trim()||'(The speaker said nothing usable.)'}
+
+Return JSON:
+- summary: 1–2 sentences, the single biggest thing to change.
+- openings: 3 alternative opening lines for THIS ${s.type==='rw'?'word':'topic'}, each a different style (e.g. Question, Story, Bold statement, Quote, Scene). "line" is exactly what to say (1–2 sentences). "why" is one short sentence.
+- coached: walk through the speaker's speech part by part (${steps?['Opening',...steps,'Closing'].join(', '):'Opening, each main point, Transitions, Conclusion'}). For each part: what they said, the issue (or "Worked well" if it did), and a better version of that line. added=true when the part was missing and you wrote it from scratch.
+- model_speech: a complete improved version of the whole speech, about ${tw.words} words (about ${fmtShort(tw.sec)} spoken), split into parts labelled with the ${steps?'framework steps plus Opening and Closing':'structure parts'}. Build it from the speaker's own ideas; added=true on any part whose substance you supplied.
+- closings: 2 alternative closing lines, different styles (e.g. Callback, Call to action, One-line lesson).
+- drills: 2–3 short practice drills for next time, specific to what went wrong here.`;
+  return {system,user}}
+
+async function callClaude(model,key,system,user,signal,onProg){
+  let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'x-api-key':key,'anthropic-version':'2026-10-21','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:32000,stream:true,system,messages:[{role:'user',content:user}],output_config:{effort:'high',format:{type:'json_schema',schema:COACH_SCHEMA}}})})}
+  catch(e){if(signal&&signal.aborted)throw new Error('ABORTED');const x=new Error('NET');x.net=true;throw x}
+  if(!r.ok){let j=null;try{j=await r.json()}catch(e){}const x=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));x.status=r.status;throw x}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',stop=null;const usage={};
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;let ev;try{ev=JSON.parse(line.slice(5))}catch(e){continue}
+      if(ev.type==='message_start'&&ev.message&&ev.message.usage)Object.assign(usage,ev.message.usage);
+      else if(ev.type==='content_block_start'&&ev.content_block&&/thinking/.test(ev.content_block.type))onProg('think',0);
+      else if(ev.type==='content_block_delta'&&ev.delta&&ev.delta.type==='text_delta'){text+=ev.delta.text;onProg('write',text.length)}
+      else if(ev.type==='message_delta'){if(ev.delta&&ev.delta.stop_reason)stop=ev.delta.stop_reason;if(ev.usage)Object.assign(usage,ev.usage)}
+      else if(ev.type==='error'){const x=new Error((ev.error&&ev.error.message)||'Stream error');x.status=ev.error&&ev.error.type==='overloaded_error'?529:500;throw x}}}
+  if(stop==='refusal'){const x=new Error('REFUSAL');x.refusal=true;throw x}
+  if(stop==='max_tokens')throw new Error('Claude’s answer was too long and got cut off. Tap Coach again.');
+  let data;try{data=JSON.parse(text)}catch(e){throw new Error('Claude sent back an answer the app couldn’t read. Tap Coach again.')}
+  return {data,usage}}
+function claudeErr(e){const st=e.status,m=String(e.message||'');
+  if(e.net)return 'Couldn’t reach Claude. Check your internet connection and tap Coach again.';
+  if(/credit balance/i.test(m))return 'Your Claude API credits are used up for this month. Coaching starts working again when your Max plan credits renew.';
+  if(st===401)return 'Claude didn’t accept this key (error 401). Paste it again under Claude coach on the Practice screen.';
+  if(st===403)return 'This Claude key isn’t allowed to use the model (error 403). Try the other model under Claude coach.';
+  if(st===429)return 'Too many Claude requests right now (error 429). Wait a minute and tap Coach again.';
+  if(st===529||st>=500)return `Claude is busy right now (error ${st}). Tap Coach again in a minute.`;
+  if(st===400)return 'Claude couldn’t take this request (error 400): '+m.slice(0,140);
+  return m||'Claude could not coach this speech. Tap Coach again.'}
+
+const coachState={};const COACH_CAP_MS=240000;
+async function startCoach(id){
+  if(coachState[id]&&coachState[id].busy)return;const key=LS('ahc-ckey');if(!key)return;
+  const s=await load(id);if(!s||!s.ai)return;
+  const ctrl=new AbortController();coachState[id]={busy:true,t0:Date.now(),step:'Reading your speech…',ctrl};
+  if(currentId===id&&current==='report')renderReport(s);
+  const setStep=t=>{coachState[id].step=t;const el=document.getElementById('c-step');if(el&&currentId===id)el.textContent=t};
+  const capT=setTimeout(()=>{ctrl.cap=true;ctrl.abort()},COACH_CAP_MS);
+  const {system,user}=buildCoach(s);let model=cModel(),out=null,last=null;
+  const tries=[model,model,...(model==='claude-fable-5-2'?['claude-opus-5-5']:[])];
+  try{
+    for(let i=0;i<tries.length&&!out;i++){const m=tries[i];
+      if(i>0&&tries[i]===tries[i-1]&&!(last&&(last.status>=500||last.status===529||last.net)))continue;
+      if(i>0&&last&&last.refusal&&m===tries[i-1])continue;
+      try{setStep(`${CL_MODELS[m]} is thinking…`);
+        out=await callClaude(m,key,system,user,ctrl.signal,(ph,n)=>setStep(ph==='think'?`${CL_MODELS[m]} is thinking…`:`Writing your coaching… ${Math.min(99,Math.round(n/60))}%`));out.model=m}
+      catch(e){last=e;if(ctrl.signal.aborted)throw new Error('ABORTED');if(e.status===401||e.status===403||/credit balance/i.test(e.message))break;if(!e.refusal&&!(e.status>=500||e.net))break;if(!e.refusal)await new Promise(r=>setTimeout(r,2000))}}
+    if(!out)throw last||new Error('Claude could not coach this speech.');
+    const P=CL_PRICE[out.model]||[8,40];const u=out.usage||{};const cost=((u.input_tokens||0)*P[0]+(u.output_tokens||0)*P[1])/1e6;
+    const fresh=await load(id);if(!fresh)return;fresh.coach=Object.assign(out.data,{model:out.model,at:Date.now(),tookSec:Math.round((Date.now()-coachState[id].t0)/1000),cost});fresh.coachError=null;await save(fresh);coachState[id]={busy:false};
+    if(currentId===id&&current==='report')renderReport(fresh);
+  }catch(e){
+    const msg=e.message==='ABORTED'?(ctrl.cap?'Claude took longer than 4 minutes, so the app stopped waiting. Tap Coach again.':'You stopped the coaching. Tap Coach again whenever you’re ready.'):e.refusal?'Claude declined to coach this one. Tap Coach again, or try the other model.':claudeErr(e);
+    coachState[id]={busy:false,err:msg};const fresh=await load(id);if(fresh){fresh.coachError=msg;await save(fresh);if(currentId===id&&current==='report')renderReport(fresh)}
+  }finally{clearTimeout(capT)}}
+setInterval(()=>{if(current!=='report')return;const el=document.getElementById('c-timer');const st=coachState[currentId];if(el&&st&&st.busy)el.textContent=fmtShort((Date.now()-st.t0)/1000)},1000);
+
+function coachCard(s){
+  const C=s.coach,st=coachState[s.id]||{},hasKey=!!LS('ahc-ckey');const err=st.err||(!st.busy&&s.coachError)||'';
+  const head=`<div class="row"><h2>Coach: how it could sound</h2><span class="lab">${C?esc(CL_MODELS[C.model]||'Claude'):'Claude'}</span></div>`;
+  if(!s.audio)return '';
+  if(!s.ai){if(!hasKey)return '';return `<div class="card">${head}<p class="note" style="margin:0">Starts after the AI check above finishes. Claude needs its transcript.</p></div>`}
+  if(st.busy)return `<div class="card" style="gap:10px;border-color:#5C4512">${head}<button class="btn sm" id="c-run">Coaching… <span class="mono" id="c-timer">${fmtShort((Date.now()-st.t0)/1000)}</span> · tap to stop</button><span id="c-step" style="font-size:15px;font-weight:600;color:#F9FAFB">${esc(st.step||'')}</span><span class="lab">Usually 30–90 seconds. Gives up by itself at 4:00.</span></div>`;
+  if(!C){
+    if(!hasKey)return `<div class="card">${head}<p class="note" style="margin:0">Want better openings and a full model version of this speech? Add your Claude key under “Claude coach” on the Practice screen.</p></div>`;
+    return `<div class="card" style="gap:10px">${head}${err?`<div style="background:#2A1414;border:1px solid #7F1D1D;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#FCA5A5">${esc(err)}</div>`:'<p class="note" style="margin:0">Get better opening lines, your speech with fixes, and a full model version of it.</p>'}<button class="btn sm" id="c-run">Coach me</button></div>`}
+  const sub=t=>`<h2 style="font-size:16px;margin:6px 0 0">${t}</h2>`;
+  const ADD='<span class="tag" style="background:#3A2A08;color:#F5A524;border:1px solid #5C4512">Added by Claude</span>';
+  const line=(a,b,c)=>`<div class="tip" style="display:flex;flex-direction:column;gap:6px"><span class="lab" style="color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11px">${esc(a)}</span><span style="font-size:15px;line-height:1.5;color:#F9FAFB;font-weight:600">“${esc(b)}”</span>${c?`<span class="lab" style="line-height:1.45">${esc(c)}</span>`:''}</div>`;
+  const ms=(C.model_speech||[]);const msWords=ms.map(p=>p.text).join(' ').split(/\s+/).filter(Boolean).length;
+  return `<div class="card" style="gap:12px">${head}
+  ${st.err?`<div style="background:#2A1414;border:1px solid #7F1D1D;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#FCA5A5">${esc(st.err)} Showing your last coaching.</div>`:''}
+  ${C.summary?`<p style="margin:0;font-size:15px;line-height:1.55;color:#F9FAFB">${esc(C.summary)}</p>`:''}
+  ${(C.openings||[]).length?sub('Better ways to open')+(C.openings||[]).map(o=>line(o.style,o.line,o.why)).join(''):''}
+  ${(C.coached||[]).length?`<details open class="cfold"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px"><h2 style="font-size:16px;margin:0">Your speech, coached</h2><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">${(C.coached||[]).map(c=>`<div class="tip" style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:14px">${esc(c.part)}</b>${c.added?ADD:''}</span>${c.you_said&&!/^\(nothing\)$/i.test(c.you_said.trim())?`<span style="font-size:14px;line-height:1.5;color:#9CA3AF;font-style:italic">You said: “${esc(c.you_said)}”</span>`:''}${c.issue?`<span style="font-size:14px;line-height:1.5;color:${/^worked well/i.test(c.issue)?'#86EFAC':'#FCA5A5'}">${esc(c.issue)}</span>`:''}${c.better?`<span style="font-size:14px;line-height:1.5;color:#F9FAFB"><b style="color:var(--accent)">Better: </b>${esc(c.better)}</span>`:''}</div>`).join('')}</div></details>`:''}
+  ${ms.length?`<details open class="cfold"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px"><h2 style="font-size:16px;margin:0">Model speech</h2><span style="display:flex;align-items:center;gap:8px"><span class="lab">${msWords} words · about ${fmtShort(msWords/130*60)}</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><button class="btn ghost sm" id="c-hear"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg> Hear it</button>${ms.map(p=>`<div style="border-left:3px solid ${p.added?'#F5A524':'#374151'};${p.added?'border-left-style:dashed;':''}padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="lab" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">${esc(p.part)}</span>${p.added?ADD:''}</span><span style="font-size:15px;line-height:1.6;color:#E5E7EB">${esc(p.text)}</span></div>`).join('')}<span class="lab">Grey bar: built from what you said. Dashed amber: ideas Claude added, swap in your own story or example.</span></div></details>`:''}
+  ${(C.closings||[]).length?sub('Better ways to close')+(C.closings||[]).map(o=>line(o.style,o.line,'')).join(''):''}
+  ${(C.drills||[]).length?sub('Try this next')+(C.drills||[]).map(x=>`<div class="tip"><b>${esc(x.title)}</b>${esc(x.how)}</div>`).join(''):''}
+  <div class="row" style="gap:10px"><button class="btn ghost sm" id="c-run" style="width:auto;padding:0 14px">Coach again</button><span class="lab mono">${C.tookSec?'Took '+fmtShort(C.tookSec):''}${C.cost?' · ≈ $'+C.cost.toFixed(2):''}</span></div></div>`}
+function bindCoach(s){
+  const b=$('#c-run');if(b)b.addEventListener('click',async()=>{const st=coachState[s.id];if(st&&st.busy){st.ctrl&&st.ctrl.abort();return}
+    if(!LS('ahc-ckey')){show('setup');setTimeout(()=>{const d=document.querySelector('details[data-fold="claude"]');d.open=true;$('#c-key').scrollIntoView({block:'center'});$('#c-key').focus()},100);return}
+    stopSpeech();coachState[s.id]=null;startCoach(s.id)});
+  const h=$('#c-hear');if(h)h.addEventListener('click',()=>{if(h.dataset.on){stopSpeech();h.dataset.on='';h.lastChild.textContent=' Hear it';return}
+    const txt=(s.coach.model_speech||[]).map(p=>p.text).join(' ');h.dataset.on='1';h.lastChild.textContent=' Stop';
+    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=.95;u.onend=u.onerror=()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'};speechSynthesis.speak(u)}catch(e){}})}
 
 /* ---------- library ---------- */
 let filter='all';
