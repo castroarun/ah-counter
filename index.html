@@ -1141,7 +1141,19 @@ function bindCoach(s){
     stopSpeech();coachState[s.id]=null;startCoach(s.id)});
   const h=$('#c-hear');if(h)h.addEventListener('click',()=>{if(h.dataset.on){stopSpeech();h.dataset.on='';h.lastChild.textContent=' Hear it';return}
     const txt=(s.coach.model_speech||[]).map(p=>p.text).join(' ');h.dataset.on='1';h.lastChild.textContent=' Stop';
-    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=.95;u.onend=u.onerror=()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'};speechSynthesis.speak(u)}catch(e){}})}
+    speakCoach(txt,()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'})})}
+function englishVoice(){let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}vs=vs.filter(v=>/^en([-_]|$)/i.test(v.lang||''));
+  const pref=[/Natural/i,/^Google US English/i,/^Google UK English/i,/Samantha|Daniel|Karen|Moira|Rishi/i,/Microsoft (Aria|Jenny|Guy|Zira|David|Heera|Ravi)/i];
+  for(const r of pref){const v=vs.find(x=>r.test(x.name));if(v)return v}
+  return vs.find(v=>/en[-_]US/i.test(v.lang))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/en[-_]IN/i.test(v.lang))||vs[0]||null}
+function speakCoach(txt,onDone){
+  const go=()=>{try{speechSynthesis.cancel();const v=englishVoice();
+    // short sentence-sized pieces: some voices stop or garble long text
+    const parts=(txt.match(/[^.!?]+[.!?]*["”’]?\s*/g)||[txt]).map(x=>x.trim()).filter(Boolean);let left=parts.length;
+    if(!left){onDone();return}
+    parts.forEach(t=>{const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=.95;u.onend=u.onerror=()=>{if(--left<=0)onDone()};speechSynthesis.speak(u)})}catch(e){onDone()}};
+  let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}
+  if(vs.length)go();else{let done=false;const once=()=>{if(done)return;done=true;go()};try{speechSynthesis.addEventListener('voiceschanged',once,{once:true})}catch(e){}setTimeout(once,800)}}
 
 /* ---------- library ---------- */
 let filter='all';
