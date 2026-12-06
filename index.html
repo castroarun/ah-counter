@@ -214,6 +214,7 @@ nav button.on{color:var(--accent)}
     </form>
     <label style="display:flex;flex-direction:column;gap:6px"><span class="lab">Model</span><select id="c-model"><option value="claude-fable-5-2">Claude Fable 5.2 (best)</option><option value="claude-opus-5-5">Claude Opus 5.5 (faster, half the cost)</option></select></label>
     <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:#E5E7EB;min-height:32px"><input type="checkbox" id="c-auto" style="width:20px;height:20px;accent-color:#F5A524"> Coach automatically after each AI check</label>
+    <label style="display:flex;flex-direction:column;gap:6px"><span class="lab">Coach focus (optional)</span><textarea id="c-focus" rows="5" maxlength="3000" placeholder="Extra instructions for every coaching, e.g. today's theme, analogies to weave in, a habit to work on. Empty = normal coaching." style="border-radius:12px;border:1px solid var(--line2);background:#0E1116;color:var(--text);padding:10px 12px;font-size:15px;line-height:1.5;font-family:inherit;width:100%;resize:vertical;box-sizing:border-box"></textarea><span class="lab" id="c-focus-note">Saved on this device as you type. Claude follows it in openings, rewrites, the model speech, closings and drills until you clear it.</span></label>
     <p class="lab" style="margin:0">Roughly 20–40 US cents per coaching on Fable 5.2, so your $100 monthly credit covers a few hundred. When the credit runs out, coaching simply stops until it renews; nothing is charged to your card. The key stays on this device. Claude can’t listen to audio, so Gemini still does the listening.</p>
     </div></details>
   <p class="lab" style="text-align:center;margin:0">Recordings and your key stay on this device only.</p>
@@ -1007,10 +1008,12 @@ function cPrefs(){try{return JSON.parse(localStorage.getItem('ahc-cprefs')||'{}'
 function setCPrefs(p){LS('ahc-cprefs',JSON.stringify(Object.assign(cPrefs(),p)))}
 const cModel=()=>CL_MODELS[cPrefs().model]?cPrefs().model:'claude-fable-5-2';
 const cAuto=()=>cPrefs().auto!==false;
-function cKeyUI(){const k=LS('ahc-ckey');$('#c-state').textContent=k?'Key saved ✓':'Not set';$('#c-key').value='';$('#c-key').placeholder=k?'Key saved — paste to replace':'Paste Claude API key';$('#c-model').value=cModel();$('#c-auto').checked=cAuto()}
+const cFocus=()=>String(LS('ahc-cfocus')||'').trim();
+function cKeyUI(){const k=LS('ahc-ckey');$('#c-state').textContent=(k?'Key saved ✓':'Not set')+(k&&cFocus()?' · Focus on':'');$('#c-focus').value=LS('ahc-cfocus')||'';$('#c-key').value='';$('#c-key').placeholder=k?'Key saved — paste to replace':'Paste Claude API key';$('#c-model').value=cModel();$('#c-auto').checked=cAuto()}
 $('#c-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#c-key').value.trim();if(/^AIza/.test(v)){toast('That’s a Gemini key. Paste it under Free AI check instead.');return}if(!v){if(LS('ahc-ckey')){LS('ahc-ckey',null);toast('Claude key removed')}cKeyUI();return}LS('ahc-ckey',v);cKeyUI();toast('Claude key saved')});
 $('#c-model').addEventListener('change',e=>setCPrefs({model:e.target.value}));
 $('#c-auto').addEventListener('change',e=>setCPrefs({auto:e.target.checked}));
+$('#c-focus').addEventListener('input',e=>{const v=e.target.value;LS('ahc-cfocus',v.trim()?v:null);const k=LS('ahc-ckey');$('#c-state').textContent=(k?'Key saved ✓':'Not set')+(k&&v.trim()?' · Focus on':'')});
 cKeyUI();
 
 const COACH_SCHEMA=(()=>{const o=(props,req)=>({type:'object',additionalProperties:false,required:req||Object.keys(props),properties:props});const S={type:'string'},B={type:'boolean'};
@@ -1039,7 +1042,10 @@ Rules:
 - Where the speech is thin, off-topic, empty or missing a part, supply the missing substance yourself (a reason, a concrete example, a short story, a closing line) and mark it added=true. Write added personal stories as a believable example the speaker can swap for their own; never claim facts about the real speaker.
 - Never include filler words in your rewritten lines.
 - Quote the speaker briefly (under 25 words), cleaned of fillers, in you_said. If they said nothing for that part, write "(nothing)".
-- Be specific to this topic. No generic advice that could fit any speech.`;
+- Be specific to this topic. No generic advice that could fit any speech.${cFocus()?`
+
+COACH FOCUS (the speaker's own standing instructions for this practice; follow them in the openings, the coached lines, the model speech, the closings and the drills, wherever they fit the topic naturally; they never override the rules above or the JSON format):
+${cFocus()}`:''}`;
   const user=`SPEECH TYPE: ${tn}${s.topic?`\n${s.type==='rw'?'RANDOM WORD':'TOPIC'}: ${s.topic}`:(s.title&&!s.autoTitle?`\nTITLE: ${s.title}`:'')}
 DURATION: ${fmtShort(s.duration||0)}${s.timing&&s.timing.r?` (target window ${fmtShort(s.timing.g)}–${fmtShort(s.timing.r)})`:''}, about ${wpm} words a minute.
 ${fw?`FRAMEWORK TO COACH TOWARDS: ${fw}${steps?' ('+steps.join(' → ')+')':''}${s.framework?' — the speaker chose this.':' — the default for impromptu speeches.'}`:'STRUCTURE TO COACH TOWARDS: a hook opening, 2–3 clear points with transitions, a conclusion and one takeaway.'}
