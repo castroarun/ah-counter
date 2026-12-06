@@ -179,6 +179,7 @@ nav button.on{color:var(--accent)}
     <div class="row" id="s-modewrap"><span style="font-size:15px">Mode</span><div class="seg" id="s-mode" style="width:190px" role="group" aria-label="Recording mode"><button type="button" data-m="audio" class="on">Audio</button><button type="button" data-m="video">Video</button></div></div>
     <div id="tt-opts" class="hidden" style="display:flex;flex-direction:column;gap:12px">
       <div class="row"><span style="font-size:15px">Topic</span><div class="seg" id="tt-say" style="width:220px" role="group" aria-label="How the topic is given"><button type="button" data-s="show">Text</button><button type="button" data-s="voice">Voice</button><button type="button" data-s="both" class="on">Both</button></div></div>
+      <label class="f">Read-aloud voice (topics and model speech)<span class="row" style="gap:8px"><select id="s-voice"><option value="">Auto: Indian English</option></select><button type="button" class="btn ghost sm" id="s-voicetest" style="width:auto;padding:0 14px">Test</button></span></label>
       <label class="f">Framework (optional)<select id="tt-fw"><option value="">None (AI detects it)</option><option value="PREP">PREP: Point, Reason, Example, Point</option><option value="Past-Present-Future">Past, Present, Future</option><option value="Problem-Solution-Benefit">Problem, Solution, Benefit</option><option value="Story">Story: Setup, Conflict, Turn, Lesson</option></select></label>
       <label class="f" id="tt-themewrap">Topic theme (optional)<input type="text" id="tt-theme" placeholder="e.g. travel, Diwali. Empty = random" maxlength="60"></label>
       <p class="lab" style="margin:0" id="tt-hint">Your topic is revealed when you tap Start, like at a real meeting.</p>
@@ -611,9 +612,24 @@ const isImpromptu=t=>t==='tt'||t==='rw';
 function ttShowCard(){const t=$('#s-type').value;$('#s-title').placeholder=t==='tt'?'Your own topic, or leave empty for a surprise':'Leave empty and the AI will name it';$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting. To practise your own topic, type it as the speech title.'}
 $('#s-type').addEventListener('change',()=>{ttShowCard();try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');p.type=$('#s-type').value;localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}});
 /* speech synthesis */
-function pickVoice(){try{const vs=speechSynthesis.getVoices();return vs.find(v=>/en-IN/i.test(v.lang))||vs.find(v=>/^en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){return null}}
+const enVoices=()=>{let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}return vs.filter(v=>/^en([-_]|$)/i.test(v.lang||''))};
+const isIN=v=>/en[-_]IN/i.test(v.lang||''),NAT=/Natural|Online|Neural|Enhanced|Premium/i;
+function pickVoice(){const vs=enVoices();if(!vs.length)return null;
+  const saved=LS('ahc-voice');if(saved){const v=vs.find(x=>x.name===saved);if(v)return v}
+  const IN=vs.filter(isIN);
+  const order=[v=>isIN(v)&&/Neerja|Prabhat/i.test(v.name),v=>isIN(v)&&NAT.test(v.name),v=>isIN(v)&&/Heera|Ravi|Rishi|Isha|Veena|Google/i.test(v.name),v=>isIN(v),
+    v=>/en[-_]GB/i.test(v.lang)&&NAT.test(v.name),v=>/^Google UK English/i.test(v.name),v=>/en[-_]GB/i.test(v.lang),
+    v=>/en[-_]US/i.test(v.lang)&&/Aria|Jenny|Ava|Andrew/i.test(v.name),v=>/^Google US English/i.test(v.name),v=>/en[-_]US/i.test(v.lang)];
+  for(const f of order){const v=vs.find(f);if(v)return v}return vs[0]}
+function withVoices(fn){let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}if(vs.length){fn();return}let done=false;const once=()=>{if(done)return;done=true;fn()};try{speechSynthesis.addEventListener('voiceschanged',once,{once:true})}catch(e){}setTimeout(once,800)}
+function fillVoices(){const sel=$('#s-voice');if(!sel)return;const vs=enVoices().slice().sort((a,b)=>(isIN(b)-isIN(a))||a.name.localeCompare(b.name));const saved=LS('ahc-voice')||'';
+  sel.innerHTML='<option value="">Auto: Indian English'+(()=>{const v=(LS('ahc-voice')?null:pickVoice());return v?' ('+esc(v.name.replace(/^Microsoft |\s*-\s*English.*$| Online \(Natural\)/g,''))+')':''})()+'</option>'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
+  sel.value=vs.some(v=>v.name===saved)?saved:''}
 function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-function sayText(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}
+function sayText(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}withVoices(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}catch(e){res(false)}})}
+try{if(window.speechSynthesis){withVoices(fillVoices);speechSynthesis.addEventListener('voiceschanged',fillVoices)}}catch(e){}
+$('#s-voice').addEventListener('change',e=>{LS('ahc-voice',e.target.value||null);fillVoices();sayText('Is it ever too late for a new beginning?')});
+$('#s-voicetest').addEventListener('click',()=>sayText('Is it ever too late for a new beginning? Let us find out.'));
 function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}}
 /* reveal screen: resolves with the topic, or null if cancelled */
 let forcedTopic=null,forcedSrc='';
@@ -1149,16 +1165,13 @@ function bindCoach(s){
   const h=$('#c-hear');if(h)h.addEventListener('click',()=>{if(h.dataset.on){stopSpeech();h.dataset.on='';h.lastChild.textContent=' Hear it';return}
     const txt=(s.coach.model_speech||[]).map(p=>p.text).join(' ');h.dataset.on='1';h.lastChild.textContent=' Stop';
     speakCoach(txt,()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'})})}
-function englishVoice(){let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}vs=vs.filter(v=>/^en([-_]|$)/i.test(v.lang||''));
-  const pref=[/Natural/i,/^Google US English/i,/^Google UK English/i,/Samantha|Daniel|Karen|Moira|Rishi/i,/Microsoft (Aria|Jenny|Guy|Zira|David|Heera|Ravi)/i];
-  for(const r of pref){const v=vs.find(x=>r.test(x.name));if(v)return v}
-  return vs.find(v=>/en[-_]US/i.test(v.lang))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/en[-_]IN/i.test(v.lang))||vs[0]||null}
+const englishVoice=pickVoice;
 function speakCoach(txt,onDone){
   const go=()=>{try{speechSynthesis.cancel();const v=englishVoice();
     // short sentence-sized pieces: some voices stop or garble long text
     const parts=(txt.match(/[^.!?]+[.!?]*["”’]?\s*/g)||[txt]).map(x=>x.trim()).filter(Boolean);let left=parts.length;
     if(!left){onDone();return}
-    parts.forEach(t=>{const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=.95;u.onend=u.onerror=()=>{if(--left<=0)onDone()};speechSynthesis.speak(u)})}catch(e){onDone()}};
+    parts.forEach(t=>{const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:'en-IN';u.rate=.95;u.onend=u.onerror=()=>{if(--left<=0)onDone()};speechSynthesis.speak(u)})}catch(e){onDone()}};
   let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}
   if(vs.length)go();else{let done=false;const once=()=>{if(done)return;done=true;go()};try{speechSynthesis.addEventListener('voiceschanged',once,{once:true})}catch(e){}setTimeout(once,800)}}
 
