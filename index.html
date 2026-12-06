@@ -608,7 +608,7 @@ function setSay(v){ttSay=['show','voice','both'].includes(v)?v:'both';document.q
 document.querySelectorAll('#tt-say button').forEach(b=>b.addEventListener('click',()=>setSay(b.dataset.s)));
 try{setSay(JSON.parse(localStorage.getItem('ahc-prefs')||'{}').say||'both')}catch(e){}
 const isImpromptu=t=>t==='tt'||t==='rw';
-function ttShowCard(){const t=$('#s-type').value;$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting.'}
+function ttShowCard(){const t=$('#s-type').value;$('#s-title').placeholder=t==='tt'?'Your own topic, or leave empty for a surprise':'Leave empty and the AI will name it';$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting. To practise your own topic, type it as the speech title.'}
 $('#s-type').addEventListener('change',()=>{ttShowCard();try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');p.type=$('#s-type').value;localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}});
 /* speech synthesis */
 function pickVoice(){try{const vs=speechSynthesis.getVoices();return vs.find(v=>/en-IN/i.test(v.lang))||vs.find(v=>/^en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){return null}}
@@ -616,7 +616,7 @@ function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0
 function sayText(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}
 function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}}
 /* reveal screen: resolves with the topic, or null if cancelled */
-let forcedTopic=null;
+let forcedTopic=null,forcedSrc='';
 const FW_STEPS={'PREP':['Point','Reason','Example','Point again'],'Past-Present-Future':['Past','Present','Future'],'Problem-Solution-Benefit':['Problem','Solution','Benefit'],'Story':['Setup','Conflict','Turn','Lesson']};
 const fwLine=f=>f&&FW_STEPS[f]?'Use '+f+': '+FW_STEPS[f].join(' \u2192 '):'';
 function revealTopic(kind){
@@ -629,7 +629,7 @@ function revealTopic(kind){
     const present=async()=>{
       const my=++gen;clearCd();stopSpeech();
       $('#rv-topic').textContent=rw?'Picking a word…':'Finding a topic…';$('#rv-topic').style.fontSize=rw?'44px':'28px';$('#rv-topic').style.opacity='.5';$('#rv-src').textContent='';$('#rv-showtext').classList.add('hidden');
-      if(forcedTopic){cur={t:forcedTopic,src:'Same '+(rw?'word':'topic')+' again'};forcedTopic=null}else cur=rw?rwPick():await ttPick();if(my!==gen||finished)return;
+      if(forcedTopic){cur={t:forcedTopic,src:forcedSrc||('Same '+(rw?'word':'topic')+' again')};forcedTopic=null;forcedSrc=''}else cur=rw?rwPick():await ttPick();if(my!==gen||finished)return;
       $('#rv-topic').style.opacity='1';$('#rv-src').textContent=cur.src;
       const showText=ttSay!=='voice';      $('#rv-topic').textContent=showText?cur.t:'Listen…';$('#rv-showtext').classList.toggle('hidden',showText);
       $('#rv-hear').classList.toggle('hidden',ttSay==='show');
@@ -698,6 +698,7 @@ $('#b-start').addEventListener('click',async()=>{
   }
   $('#v-live').classList.toggle('vid',videoOn);$('#l-vbox').classList.toggle('hidden',!videoOn);
   if(isImpromptu(type)){
+    if(type==='tt'&&userTitle&&!forcedTopic){forcedTopic=userTitle;forcedSrc='Your own topic (from the speech title) · New topic for a random one'}
     const got=await revealTopic(type);
     if(!got){if(stream)stream.getTracks().forEach(t=>t.stop());S=null;show('setup');return}
     topic=got.t;S.topic=topic;S.framework=$('#tt-fw').value||'';
