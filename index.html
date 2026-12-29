@@ -151,6 +151,7 @@ nav button.on{color:var(--accent)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:16px}
 .sheet{background:var(--card);border:1px solid var(--line2);border-radius:20px;padding:20px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:14px}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#262C36;color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20}
+body.simple .full-only{display:none!important}
 </style>
 </head>
 <body>
@@ -163,8 +164,9 @@ nav button.on{color:var(--accent)}
 <!-- SETUP -->
 <section id="v-setup" class="wrap">
   <div class="row"><div><div class="lab">Toastmasters practice</div><h1>Ah Counter</h1></div></div>
+  <label class="card" for="s-simple" style="flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:16px;color:#F9FAFB">Simple mode</b><span class="lab">Table Topics or Random word only. Fillers, delivery and score.</span></span><input type="checkbox" id="s-simple" style="width:22px;height:22px;flex-shrink:0;accent-color:#F5A524"></label>
   <div class="card">
-    <label class="f">Speech title<input type="text" id="s-title" placeholder="Leave empty and the AI will name it"></label>
+    <label class="f full-only">Speech title<input type="text" id="s-title" placeholder="Leave empty and the AI will name it"></label>
     <label class="f">Speech type
       <select id="s-type">
         <option value="tt">Table Topics (1–2 min)</option>
@@ -175,16 +177,16 @@ nav button.on{color:var(--accent)}
         <option value="none">No timing</option>
       </select>
     </label>
-    <div class="switch"><span>Record for delivery analysis</span><input type="checkbox" id="s-rec" checked aria-label="Record for analysis"></div>
-    <div class="row" id="s-modewrap"><span style="font-size:15px">Mode</span><div class="seg" id="s-mode" style="width:190px" role="group" aria-label="Recording mode"><button type="button" data-m="audio" class="on">Audio</button><button type="button" data-m="video">Video</button></div></div>
+    <div class="switch full-only"><span>Record for delivery analysis</span><input type="checkbox" id="s-rec" checked aria-label="Record for analysis"></div>
+    <div class="row full-only" id="s-modewrap"><span style="font-size:15px">Mode</span><div class="seg" id="s-mode" style="width:190px" role="group" aria-label="Recording mode"><button type="button" data-m="audio" class="on">Audio</button><button type="button" data-m="video">Video</button></div></div>
     <div id="tt-opts" class="hidden" style="display:flex;flex-direction:column;gap:12px">
       <div class="row"><span style="font-size:15px">Topic</span><div class="seg" id="tt-say" style="width:220px" role="group" aria-label="How the topic is given"><button type="button" data-s="show">Text</button><button type="button" data-s="voice">Voice</button><button type="button" data-s="both" class="on">Both</button></div></div>
       <label class="f">Read-aloud voice (topics and model speech)<span class="row" style="gap:8px"><select id="s-voice"><option value="">Auto: Indian English</option></select><button type="button" class="btn ghost sm" id="s-voicetest" style="width:auto;padding:0 14px">Test</button></span></label>
-      <label class="f">Framework (optional)<select id="tt-fw"><option value="">None (AI detects it)</option><option value="PREP">PREP: Point, Reason, Example, Point</option><option value="Past-Present-Future">Past, Present, Future</option><option value="Problem-Solution-Benefit">Problem, Solution, Benefit</option><option value="Story">Story: Setup, Conflict, Turn, Lesson</option></select></label>
+      <label class="f full-only">Framework (optional)<select id="tt-fw"><option value="">None (AI detects it)</option><option value="PREP">PREP: Point, Reason, Example, Point</option><option value="Past-Present-Future">Past, Present, Future</option><option value="Problem-Solution-Benefit">Problem, Solution, Benefit</option><option value="Story">Story: Setup, Conflict, Turn, Lesson</option></select></label>
       <label class="f" id="tt-themewrap">Topic theme (optional)<input type="text" id="tt-theme" placeholder="e.g. travel, Diwali. Empty = random" maxlength="60"></label>
       <p class="lab" style="margin:0" id="tt-hint">Your topic is revealed when you tap Start, like at a real meeting.</p>
     </div>
-    <p class="lab hidden" id="s-modehint" style="margin:0">Video uses your front camera and adds body-language feedback (eye contact, expression, posture, and gestures if your hands are in frame). Handheld selfie is fine. For gesture feedback, prop the phone up at arm's length. Videos take more space and a little longer to check.</p>
+    <p class="lab hidden full-only" id="s-modehint" style="margin:0">Video uses your front camera and adds body-language feedback (eye contact, expression, posture, and gestures if your hands are in frame). Handheld selfie is fine. For gesture feedback, prop the phone up at arm's length. Videos take more space and a little longer to check.</p>
   </div>
   <button class="btn" id="b-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="#111827" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle></svg>Start</button>
   <p class="lab" style="text-align:center;margin:0" id="ai-status"></p>
@@ -206,7 +208,7 @@ nav button.on{color:var(--accent)}
     </form>
     <p class="lab" style="margin:0">The key stays on this device. On Google's free tier, audio you send may be used to improve Google's products.</p>
     </div></details>
-  <details class="card fold" data-fold="claude"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px;gap:10px"><h2>Claude coach</h2><span style="display:flex;align-items:center;gap:8px"><span class="lab" id="c-state">Not set</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+  <details class="card fold full-only" data-fold="claude"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px;gap:10px"><h2>Claude coach</h2><span style="display:flex;align-items:center;gap:8px"><span class="lab" id="c-state">Not set</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
     <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">
     <p class="note" style="margin:0">After the Gemini check, Claude reads your transcript and coaches you: better ways to open, your own speech with fixes, a full model version of the speech (adding ideas where yours were thin) and better closings. Uses the monthly API credits in your Claude Max plan. Create a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent)">platform.claude.com</a> and paste it here.</p>
     <form id="c-form" class="row" style="gap:8px">
@@ -609,7 +611,7 @@ function setSay(v){ttSay=['show','voice','both'].includes(v)?v:'both';document.q
 document.querySelectorAll('#tt-say button').forEach(b=>b.addEventListener('click',()=>setSay(b.dataset.s)));
 try{setSay(JSON.parse(localStorage.getItem('ahc-prefs')||'{}').say||'both')}catch(e){}
 const isImpromptu=t=>t==='tt'||t==='rw';
-function ttShowCard(){const t=$('#s-type').value;$('#s-title').placeholder=t==='tt'?'Your own topic, or leave empty for a surprise':'Leave empty and the AI will name it';$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting. To practise your own topic, type it as the speech title.'}
+function ttShowCard(){const t=$('#s-type').value;$('#s-title').placeholder=t==='tt'?'Your own topic, or leave empty for a surprise':'Leave empty and the AI will name it';$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting. To practise your own topic, type it as the speech title.';if(LS('ahc-simple')==='1'){const el=$('#tt-hint');el.textContent=el.textContent.replace(/ To practise your own topic, type it as the speech title\./,'')}}
 $('#s-type').addEventListener('change',()=>{ttShowCard();try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');p.type=$('#s-type').value;localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}});
 /* speech synthesis */
 const enVoices=()=>{let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}return vs.filter(v=>/^en([-_]|$)/i.test(v.lang||''))};
@@ -672,6 +674,21 @@ function setMode(m){recMode=m==='video'?'video':'audio';document.querySelectorAl
 document.querySelectorAll('#s-mode button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
 $('#s-rec').addEventListener('change',()=>$('#s-modewrap').classList.toggle('hidden',!$('#s-rec').checked));
 try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');setMode(p.mode||'audio');if(p.rec===false)$('#s-modewrap').classList.add('hidden')}catch(e){}
+
+/* ---------- simple mode (a view switch only: data, analysis and score are unchanged) ---------- */
+const SIMPLE=()=>LS('ahc-simple')==='1';
+function applySimple(turning){const on=SIMPLE();document.body.classList.toggle('simple',on);$('#s-simple').checked=on;
+  document.querySelectorAll('#s-type option').forEach(o=>o.hidden=on&&!['tt','rw'].includes(o.value));
+  let p={};try{p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}')}catch(e){}
+  if(on){
+    if(turning){p.full={type:$('#s-type').value,mode:recMode,rec:$('#s-rec').checked,fw:$('#tt-fw').value};}
+    if(!['tt','rw'].includes($('#s-type').value)){$('#s-type').value='tt';p.type='tt'}
+    setMode('audio');$('#s-rec').checked=true;$('#tt-fw').value='';$('#s-title').value='';
+  }else if(turning&&p.full){const f=p.full;$('#s-type').value=f.type||'std';p.type=$('#s-type').value;setMode(f.mode||'audio');p.mode=recMode;$('#s-rec').checked=f.rec!==false;$('#s-modewrap').classList.toggle('hidden',f.rec===false);$('#tt-fw').value=f.fw||'';delete p.full}
+  try{localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}
+  ttShowCard()}
+$('#s-simple').addEventListener('change',e=>{LS('ahc-simple',e.target.checked?'1':'0');applySimple(true);toast(e.target.checked?'Simple mode on':'Full mode on')});
+applySimple(false);
 
 /* ---------- views ---------- */
 let current='setup';
@@ -852,7 +869,7 @@ async function startAI(id){
     const out=await Promise.race([runAI(s,step=>{aiState[id].step=step;const el=document.getElementById('st-step');if(el&&currentId===id)el.textContent=step},ctrl.signal),cap]);
     const t0=aiState[id].t0;out.tookSec=Math.round((Date.now()-t0)/1000);const fresh=await load(id);if(!fresh)return;fresh.ai=out;fresh.aiError=null;if(fresh.autoTitle&&out.title&&!/^untitled$/i.test(out.title.trim()))fresh.title=String(out.title).trim().replace(/^["“”']+|["“”'.]+$/g,'').slice(0,60);await save(fresh);aiState[id]={busy:false};
     if(currentId===id&&current==='report')renderReport(fresh);
-    if(LS('ahc-ckey')&&cAuto())startCoach(id);
+    if(LS('ahc-ckey')&&cAuto()&&!SIMPLE())startCoach(id);
   }catch(e){
     let msg=e.message;
     if(msg==='ABORTED')msg=ctrl.cap?`Stopped after ${fmtShort(capFor(s)/1000)}: ${aiState[id]&&aiState[id].step?'it was still on \u201c'+aiState[id].step.replace(/\u2026$/,'')+'\u201d. ':''}Your connection may be too slow right now, or Google is busy. Try on Wi-Fi and tap Try again.`:'You stopped the check. Tap Try again whenever you’re ready.';
@@ -914,6 +931,7 @@ function renderReport(s){
   <div class="chips" style="font-size:12px;color:#D1D5DB;gap:14px"><span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:#F5A524"></span>Tapped</span>${AI?`<span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;border:2px solid #F5A524;box-sizing:border-box"></span>AI heard</span>`:''}${A?`<span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:2px;background:#60A5FA"></span>Pause</span><span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:2px;background:#F87171"></span>Over 3 s</span>`:''}${T&&T.r?`<span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:8px;border-radius:2px;background:#2F4A35"></span>Timing window</span>`:''}</div></div>`;
   // fillers
   const used=AI?aiFillerGroups(AI):Object.entries(s.counts).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
+  if(SIMPLE()&&(AI||tapped))for(const w of['Ah','Um'])if(!used.find(x=>x[0].toLowerCase()===w.toLowerCase()))used.push([w,0]);
   const times=AI?(AI.fillers||[]).map(f=>f.time_sec||0):s.taps.map(t=>t.t);
   let fillNote='';
   const src=AI&&tapped?`AI heard ${aiCount} · you tapped ${tapped}.`:'';
@@ -950,8 +968,8 @@ function renderReport(s){
   }
   if(T&&T.r&&timingTxt!=='Qualified')tips.push([timingTxt,`Aim to finish between ${fmtShort(T.g)} and ${fmtShort(T.r)}. You finished at ${fmtShort(d)}.`]);
   if(rate>3)tips.unshift(['Swap fillers for silence','When you feel a filler coming, close your mouth and pause instead. A pause sounds confident; a filler sounds unsure.']);
-  h+=aiCard(s,AI,d,tips);
-  h+=coachCard(s);
+  {const ac=aiCard(s,AI,d,tips);if(SIMPLE()){for(let i=tips.length-1;i>=0;i--)if(/See below/.test(tips[i][1]))tips.splice(i,1)}else h+=ac}
+  if(!SIMPLE())h+=coachCard(s);
   if(tips.length)h+=`<div class="card"><h2>Focus for next time</h2>${tips.slice(0,3).map(([a,b])=>`<div class="tip"><b>${esc(a)}</b>${esc(b)}</div>`).join('')}</div>`;
   const imp=(s.type==='tt'||s.type==='rw')&&s.topic;
   const REP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
