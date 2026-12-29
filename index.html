@@ -183,7 +183,7 @@ body.simple .full-only{display:none!important}
       <div class="row"><span style="font-size:15px">Topic</span><div class="seg" id="tt-say" style="width:220px" role="group" aria-label="How the topic is given"><button type="button" data-s="show">Text</button><button type="button" data-s="voice">Voice</button><button type="button" data-s="both" class="on">Both</button></div></div>
       <label class="f">Read-aloud voice (topics and model speech)<span class="row" style="gap:8px"><select id="s-voice"><option value="">Auto: Indian English</option></select><button type="button" class="btn ghost sm" id="s-voicetest" style="width:auto;padding:0 14px">Test</button></span></label>
       <label class="f full-only">Framework (optional)<select id="tt-fw"><option value="">None (AI detects it)</option><option value="PREP">PREP: Point, Reason, Example, Point</option><option value="Past-Present-Future">Past, Present, Future</option><option value="Problem-Solution-Benefit">Problem, Solution, Benefit</option><option value="Story">Story: Setup, Conflict, Turn, Lesson</option></select></label>
-      <label class="f" id="tt-themewrap">Topic theme (optional)<input type="text" id="tt-theme" placeholder="e.g. travel, Diwali. Empty = random" maxlength="60"></label>
+      <label class="f full-only" id="tt-themewrap">Topic theme (optional)<input type="text" id="tt-theme" placeholder="e.g. travel, Diwali. Empty = random" maxlength="60"></label>
       <p class="lab" style="margin:0" id="tt-hint">Your topic is revealed when you tap Start, like at a real meeting.</p>
     </div>
     <p class="lab hidden full-only" id="s-modehint" style="margin:0">Video uses your front camera and adds body-language feedback (eye contact, expression, posture, and gestures if your hands are in frame). Handheld selfie is fine. For gesture feedback, prop the phone up at arm's length. Videos take more space and a little longer to check.</p>
@@ -322,7 +322,7 @@ try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');if(p.type)$('#s-
 /* ---------- Gemini key ---------- */
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
 function aiStatus(){const el=document.getElementById('ai-status');if(el)el.textContent=LS('ahc-key')?'AI check: on':'AI check: off. Add your free Gemini key in “Free AI check” below.'}
-function keyUI(){const k=LS('ahc-key');$('#k-state').textContent=k?'Key saved ✓':'Not set';aiStatus();$('#k-key').value='';$('#k-key').placeholder=k?'Key saved — paste to replace':'Paste Gemini API key'}
+function keyUI(){setTimeout(()=>{try{fillVoices()}catch(e){}},0);const k=LS('ahc-key');$('#k-state').textContent=k?'Key saved ✓':'Not set';aiStatus();$('#k-key').value='';$('#k-key').placeholder=k?'Key saved — paste to replace':'Paste Gemini API key'}
 $('#k-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#k-key').value.trim();if(/^sk-ant/i.test(v)){toast('That’s a Claude key. Paste it under Claude coach instead.');return}if(!v){if(LS('ahc-key')){LS('ahc-key',null);LS('ahc-model',null);toast('Key removed')}keyUI();return}LS('ahc-key',v);LS('ahc-model',null);keyUI();toast('Key saved')});
 keyUI();
 
@@ -614,6 +614,45 @@ const isImpromptu=t=>t==='tt'||t==='rw';
 function ttShowCard(){const t=$('#s-type').value;$('#s-title').placeholder=t==='tt'?'Your own topic, or leave empty for a surprise':'Leave empty and the AI will name it';$('#tt-opts').classList.toggle('hidden',!isImpromptu(t));$('#tt-themewrap').classList.toggle('hidden',t!=='tt');$('#tt-hint').textContent=t==='rw'?'Your random word is revealed when you tap Start. Speak about it for 1\u20132 minutes.':'Your topic is revealed when you tap Start, like at a real meeting. To practise your own topic, type it as the speech title.';if(LS('ahc-simple')==='1'){const el=$('#tt-hint');el.textContent=el.textContent.replace(/ To practise your own topic, type it as the speech title\./,'')}}
 $('#s-type').addEventListener('change',()=>{ttShowCard();try{const p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}');p.type=$('#s-type').value;localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}});
 /* speech synthesis */
+/* ---------- natural AI voices (Gemini TTS, free tier, uses the Gemini key) ---------- */
+const AIV=[['Sulafat','warm, female'],['Achird','friendly, male'],['Vindemiatrix','gentle, female'],['Sadaltager','knowledgeable, male'],['Aoede','breezy, female'],['Charon','informative, male'],['Kore','firm, female'],['Puck','upbeat, male']];
+function aiVoiceSel(){const s=LS('ahc-voice')||'';if(s.startsWith('g:'))return LS('ahc-key')?s.slice(2):null;if(!s&&LS('ahc-key'))return 'Sulafat';return null}
+const aiAudio=new Audio();aiAudio.preload='auto';const ttsCache=new Map();let aiPlayTok=0;
+const SILENT_WAV='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlockAIAudio(){try{aiAudio.src=SILENT_WAV;const p=aiAudio.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function pcmToWav(b64,rate){const bin=atob(b64);const n=bin.length;const buf=new ArrayBuffer(44+n);const dv=new DataView(buf);const w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n,true);
+  const u8=new Uint8Array(buf,44);for(let i=0;i<n;i++)u8[i]=bin.charCodeAt(i);return new Blob([buf],{type:'audio/wav'})}
+function b64ToBlob(b64,type){const bin=atob(b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type})}
+function findAudio(o,d){if(!o||typeof o!=='object'||d>8)return null;
+  if(typeof o.data==='string'&&o.data.length>200){const mt=o.mime_type||o.mimeType||o.type||'';return {data:o.data,mime:String(mt)}}
+  if(o.inlineData)return findAudio(o.inlineData,d+1);
+  for(const k of Object.keys(o)){const r=findAudio(o[k],d+1);if(r)return r}return null}
+const TTS_STYLE='warm, natural and conversational, like a friendly podcast host; clear and unhurried';
+async function geminiTTS(text,voice){
+  const k=voice+'|'+text;if(ttsCache.has(k))return ttsCache.get(k);
+  const key=LS('ahc-key');if(!key)throw new Error('NOKEY');
+  const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),45000);let last=null;
+  const tries=[
+    ['interactions','gemini-3.8-flash-tts'],['interactions','gemini-3.8-flash-lite-tts'],
+    ['generate','gemini-3.1-flash-tts-preview'],['generate','gemini-2.5-flash-preview-tts']];
+  try{for(const [api,model] of tries){try{let r,j,a;
+      if(api==='interactions'){
+        r=await fetch(`${API}/interactions`,{method:'POST',signal:ctrl.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+          body:JSON.stringify({model,input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style:TTS_STYLE}]}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice}]}})});
+      }else{
+        r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:ctrl.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+          body:JSON.stringify({contents:[{parts:[{text:'Read this aloud in a '+TTS_STYLE+' way:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})});}
+      if(!r.ok){last=new Error(model+' '+r.status);last.status=r.status;continue}
+      j=await r.json();a=findAudio(j,0);if(!a){last=new Error(model+' no audio');continue}
+      const blob=/wav/i.test(a.mime)||a.data.startsWith('UklGR')?b64ToBlob(a.data,'audio/wav'):pcmToWav(a.data,(/rate=(\d+)/.exec(a.mime)||[0,24000])[1]*1);
+      const url=URL.createObjectURL(blob);ttsCache.set(k,url);return url}
+    catch(e){if(ctrl.signal.aborted)throw new Error('TTS timed out');last=e}}
+  }finally{clearTimeout(t)}
+  throw last||new Error('TTS failed')}
+function playAI(text,voice){const tok=++aiPlayTok;return geminiTTS(text,voice).then(url=>new Promise(res=>{if(tok!==aiPlayTok){res(true);return}
+  aiAudio.onended=()=>res(true);aiAudio.onerror=()=>res(false);aiAudio.src=url;const p=aiAudio.play();if(p&&p.catch)p.catch(()=>res(false))}))}
+function stopAI(){aiPlayTok++;try{aiAudio.pause()}catch(e){}}
 const enVoices=()=>{let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}return vs.filter(v=>/^en([-_]|$)/i.test(v.lang||''))};
 const isIN=v=>/en[-_]IN/i.test(v.lang||''),NAT=/Natural|Online|Neural|Enhanced|Premium/i;
 function pickVoice(){const vs=enVoices();if(!vs.length)return null;
@@ -624,15 +663,19 @@ function pickVoice(){const vs=enVoices();if(!vs.length)return null;
     v=>/en[-_]US/i.test(v.lang)&&/Aria|Jenny|Ava|Andrew/i.test(v.name),v=>/^Google US English/i.test(v.name),v=>/en[-_]US/i.test(v.lang)];
   for(const f of order){const v=vs.find(f);if(v)return v}return vs[0]}
 function withVoices(fn){let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}if(vs.length){fn();return}let done=false;const once=()=>{if(done)return;done=true;fn()};try{speechSynthesis.addEventListener('voiceschanged',once,{once:true})}catch(e){}setTimeout(once,800)}
-function fillVoices(){const sel=$('#s-voice');if(!sel)return;const vs=enVoices().slice().sort((a,b)=>(isIN(b)-isIN(a))||a.name.localeCompare(b.name));const saved=LS('ahc-voice')||'';
-  sel.innerHTML='<option value="">Auto: Indian English'+(()=>{const v=(LS('ahc-voice')?null:pickVoice());return v?' ('+esc(v.name.replace(/^Microsoft |\s*-\s*English.*$| Online \(Natural\)/g,''))+')':''})()+'</option>'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
-  sel.value=vs.some(v=>v.name===saved)?saved:''}
-function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-function sayText(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}withVoices(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}catch(e){res(false)}})}
+function fillVoices(){const sel=$('#s-voice');if(!sel)return;const vs=enVoices().slice().sort((a,b)=>(isIN(b)-isIN(a))||a.name.localeCompare(b.name));const saved=LS('ahc-voice')||'';const gk=!!LS('ahc-key');
+  const devAuto=(()=>{const v=(saved?null:pickVoice());return v?' ('+esc(v.name.replace(/^Microsoft |\s*-\s*English.*$| Online \(Natural\)/g,''))+')':''})();
+  sel.innerHTML='<option value="">'+(gk?'Auto: natural AI voice (Sulafat, warm)':'Auto: Indian English'+devAuto)+'</option>'
+    +(gk?'<optgroup label="Natural AI voices (free, uses your Gemini key)">'+AIV.map(([n,d])=>`<option value="g:${n}">${n} \u00b7 ${d}</option>`).join('')+'</optgroup>':'')
+    +'<optgroup label="This device\u2019s voices">'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} \u00b7 ${esc(v.lang)}</option>`).join('')+'</optgroup>';
+  sel.value=(saved.startsWith('g:')&&gk)||vs.some(v=>v.name===saved)?saved:''}
+function sayText(text){const v=aiVoiceSel();if(!v)return sayDevice(text);try{speechSynthesis.cancel()}catch(e){}return playAI(text,v).then(ok=>ok?true:sayDevice(text)).catch(e=>{console.warn('AI voice',e);return sayDevice(text)})}
+function unlockSpeech(){unlockAIAudio();try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function sayDevice(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}withVoices(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}catch(e){res(false)}})}
 try{if(window.speechSynthesis){withVoices(fillVoices);speechSynthesis.addEventListener('voiceschanged',fillVoices)}}catch(e){}
 $('#s-voice').addEventListener('change',e=>{LS('ahc-voice',e.target.value||null);fillVoices();sayText('Is it ever too late for a new beginning?')});
 $('#s-voicetest').addEventListener('click',()=>sayText('Is it ever too late for a new beginning? Let us find out.'));
-function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}}
+function stopSpeech(){stopAI();try{speechSynthesis.cancel()}catch(e){}}
 /* reveal screen: resolves with the topic, or null if cancelled */
 let forcedTopic=null,forcedSrc='';
 const FW_STEPS={'PREP':['Point','Reason','Example','Point again'],'Past-Present-Future':['Past','Present','Future'],'Problem-Solution-Benefit':['Problem','Solution','Benefit'],'Story':['Setup','Conflict','Turn','Lesson']};
@@ -681,10 +724,10 @@ function applySimple(turning){const on=SIMPLE();document.body.classList.toggle('
   document.querySelectorAll('#s-type option').forEach(o=>o.hidden=on&&!['tt','rw'].includes(o.value));
   let p={};try{p=JSON.parse(localStorage.getItem('ahc-prefs')||'{}')}catch(e){}
   if(on){
-    if(turning){p.full={type:$('#s-type').value,mode:recMode,rec:$('#s-rec').checked,fw:$('#tt-fw').value};}
+    if(turning){p.full={type:$('#s-type').value,mode:recMode,rec:$('#s-rec').checked,fw:$('#tt-fw').value,theme:$('#tt-theme').value};}
     if(!['tt','rw'].includes($('#s-type').value)){$('#s-type').value='tt';p.type='tt'}
-    setMode('audio');$('#s-rec').checked=true;$('#tt-fw').value='';$('#s-title').value='';
-  }else if(turning&&p.full){const f=p.full;$('#s-type').value=f.type||'std';p.type=$('#s-type').value;setMode(f.mode||'audio');p.mode=recMode;$('#s-rec').checked=f.rec!==false;$('#s-modewrap').classList.toggle('hidden',f.rec===false);$('#tt-fw').value=f.fw||'';delete p.full}
+    setMode('audio');$('#s-rec').checked=true;$('#tt-fw').value='';$('#s-title').value='';$('#tt-theme').value='';
+  }else if(turning&&p.full){const f=p.full;$('#s-type').value=f.type||'std';p.type=$('#s-type').value;setMode(f.mode||'audio');p.mode=recMode;$('#s-rec').checked=f.rec!==false;$('#s-modewrap').classList.toggle('hidden',f.rec===false);$('#tt-fw').value=f.fw||'';$('#tt-theme').value=f.theme||'';delete p.full}
   try{localStorage.setItem('ahc-prefs',JSON.stringify(p))}catch(e){}
   ttShowCard()}
 $('#s-simple').addEventListener('change',e=>{LS('ahc-simple',e.target.checked?'1':'0');applySimple(true);toast(e.target.checked?'Simple mode on':'Full mode on')});
@@ -1185,6 +1228,9 @@ function bindCoach(s){
     speakCoach(txt,()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'})})}
 const englishVoice=pickVoice;
 function speakCoach(txt,onDone){
+  {const av=aiVoiceSel();if(av){try{speechSynthesis.cancel()}catch(e){}playAI(txt,av).then(ok=>{if(ok)onDone();else speakDevice(txt,onDone)}).catch(()=>speakDevice(txt,onDone));return}}
+  speakDevice(txt,onDone)}
+function speakDevice(txt,onDone){
   const go=()=>{try{speechSynthesis.cancel();const v=englishVoice();
     // short sentence-sized pieces: some voices stop or garble long text
     const parts=(txt.match(/[^.!?]+[.!?]*["”’]?\s*/g)||[txt]).map(x=>x.trim()).filter(Boolean);let left=parts.length;
