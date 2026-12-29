@@ -632,24 +632,27 @@ const TTS_STYLE='warm, natural and conversational, like a friendly podcast host;
 async function geminiTTS(text,voice){
   const k=voice+'|'+text;if(ttsCache.has(k))return ttsCache.get(k);
   const key=LS('ahc-key');if(!key)throw new Error('NOKEY');
-  const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),45000);let last=null;
-  const tries=[
-    ['interactions','gemini-3.8-flash-tts'],['interactions','gemini-3.8-flash-lite-tts'],
-    ['generate','gemini-3.1-flash-tts-preview'],['generate','gemini-2.5-flash-preview-tts']];
-  try{for(const [api,model] of tries){try{let r,j,a;
-      if(api==='interactions'){
-        r=await fetch(`${API}/interactions`,{method:'POST',signal:ctrl.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
-          body:JSON.stringify({model,input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style:TTS_STYLE}]}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice}]}})});
-      }else{
-        r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:ctrl.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
-          body:JSON.stringify({contents:[{parts:[{text:'Read this aloud in a '+TTS_STYLE+' way:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})});}
+  const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),60000);let last=null;
+  // same request shape as the PayArk Bible podcast (scripts/bible/podcast_tts.py), which works with this key
+  const models=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+  try{for(const model of models){try{
+      const is38=/3\.8/.test(model);
+      const parts=is38?[{text}]:[{text:'Read this aloud in a '+TTS_STYLE+' voice. Read only the text after the colon: '+text}];
+      const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:ctrl.signal,headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+        body:JSON.stringify({contents:[{parts}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})});
       if(!r.ok){last=new Error(model+' '+r.status);last.status=r.status;continue}
-      j=await r.json();a=findAudio(j,0);if(!a){last=new Error(model+' no audio');continue}
-      const blob=/wav/i.test(a.mime)||a.data.startsWith('UklGR')?b64ToBlob(a.data,'audio/wav'):pcmToWav(a.data,(/rate=(\d+)/.exec(a.mime)||[0,24000])[1]*1);
-      const url=URL.createObjectURL(blob);ttsCache.set(k,url);return url}
-    catch(e){if(ctrl.signal.aborted)throw new Error('TTS timed out');last=e}}
+      const j=await r.json();const ps=((((j.candidates||[])[0]||{}).content||{}).parts||[]).filter(x=>x.inlineData&&x.inlineData.data);
+      if(!ps.length){last=new Error(model+' no audio');continue}
+      const b64s=ps.map(x=>x.inlineData.data);const mime=ps[0].inlineData.mimeType||'';
+      let blob;
+      if(b64s[0].startsWith('UklGR')&&b64s.length===1)blob=b64ToBlob(b64s[0],'audio/wav');
+      else{const bins=b64s.map(s=>atob(s));const all=bins.join('');blob=pcmToWav(btoa(all),(/rate=(\d+)/.exec(mime)||[0,24000])[1]*1)}
+      const url=URL.createObjectURL(blob);ttsCache.set(k,url);ttsLastErr='';return url}
+    catch(e){if(ctrl.signal.aborted)throw new Error('timed out');last=e}}
   }finally{clearTimeout(t)}
-  throw last||new Error('TTS failed')}
+  throw last||new Error('failed')}
+let ttsLastErr='';
+function ttsFailNote(e){const s=e&&e.status;const m=s===429?'Natural voice: today\u2019s free Gemini voice limit is used up (about 10 a day per model). Using the device voice.':s===403||s===400?`Natural voice didn\u2019t work with this key (error ${s}). Using the device voice.`:'Natural voice unavailable right now. Using the device voice.';if(m!==ttsLastErr){ttsLastErr=m;toast(m)}}
 function playAI(text,voice){const tok=++aiPlayTok;return geminiTTS(text,voice).then(url=>new Promise(res=>{if(tok!==aiPlayTok){res(true);return}
   aiAudio.onended=()=>res(true);aiAudio.onerror=()=>res(false);aiAudio.src=url;const p=aiAudio.play();if(p&&p.catch)p.catch(()=>res(false))}))}
 function stopAI(){aiPlayTok++;try{aiAudio.pause()}catch(e){}}
@@ -669,7 +672,7 @@ function fillVoices(){const sel=$('#s-voice');if(!sel)return;const vs=enVoices()
     +(gk?'<optgroup label="Natural AI voices (free, uses your Gemini key)">'+AIV.map(([n,d])=>`<option value="g:${n}">${n} \u00b7 ${d}</option>`).join('')+'</optgroup>':'')
     +'<optgroup label="This device\u2019s voices">'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} \u00b7 ${esc(v.lang)}</option>`).join('')+'</optgroup>';
   sel.value=(saved.startsWith('g:')&&gk)||vs.some(v=>v.name===saved)?saved:''}
-function sayText(text){const v=aiVoiceSel();if(!v)return sayDevice(text);try{speechSynthesis.cancel()}catch(e){}return playAI(text,v).then(ok=>ok?true:sayDevice(text)).catch(e=>{console.warn('AI voice',e);return sayDevice(text)})}
+function sayText(text){const v=aiVoiceSel();if(!v)return sayDevice(text);try{speechSynthesis.cancel()}catch(e){}return playAI(text,v).then(ok=>ok?true:sayDevice(text)).catch(e=>{console.warn('AI voice',e);ttsFailNote(e);return sayDevice(text)})}
 function unlockSpeech(){unlockAIAudio();try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 function sayDevice(text){return new Promise(res=>{try{if(!window.speechSynthesis){res(false);return}withVoices(()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-IN';u.rate=.95;let done=false;const fin=ok=>{if(!done){done=true;res(ok)}};u.onend=()=>fin(true);u.onerror=()=>fin(false);speechSynthesis.speak(u);setTimeout(()=>fin(true),Math.min(20000,1500+text.length*90))}catch(e){res(false)}})}catch(e){res(false)}})}
 try{if(window.speechSynthesis){withVoices(fillVoices);speechSynthesis.addEventListener('voiceschanged',fillVoices)}}catch(e){}
@@ -963,6 +966,10 @@ function renderReport(s){
   else h+=`<p class="note" style="margin:0">No audio was saved for this speech, so it can't be re-evaluated.</p>`;
   const longP=A?A.pauses.filter(p=>p.d>=3):[];
   h+=`<div class="grid3"><div class="stat"><span class="lab">Fillers</span><span class="v">${pendingAI?'…':noCount?'—':total}</span><span class="lab">${pendingAI?'AI counting':noCount?'not counted':rate.toFixed(1)+' / min'}</span></div><div class="stat"><span class="lab">Time</span><span class="v">${fmtShort(d)}</span><span class="lab" style="color:${timingCls||'var(--muted)'}">${timingTxt}</span></div><div class="stat"><span class="lab">Pauses</span><span class="v">${A?A.pauses.length:'—'}</span><span class="lab">${A?(longP.length?longP.length+' too long':'none too long'):'no audio'}</span></div></div>`;
+  {const sc=scoreOf(s);if(sc!==null){const col=scoreCol(sc);const verdict=sc>=85?'Excellent':sc>=75?'Great job':sc>=60?'Good, keep going':sc>=50?'Getting there':'Keep practising';const C=2*Math.PI*52;
+    h+=`<div class="card" id="r-score" style="flex-direction:row;align-items:center;gap:18px;padding:18px 20px;border-color:${col}66;background:linear-gradient(135deg,${col}1f,#161A21 70%)"><svg width="128" height="128" viewBox="0 0 128 128" aria-hidden="true" style="flex-shrink:0"><circle cx="64" cy="64" r="52" fill="none" stroke="#262C36" stroke-width="12"/><circle id="sc-ring" cx="64" cy="64" r="52" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" transform="rotate(-90 64 64)" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 6px ${col}88)"/><text x="64" y="70" text-anchor="middle" font-size="40" font-weight="800" fill="${col}" font-family="inherit" id="sc-num">0</text><text x="64" y="92" text-anchor="middle" font-size="12" fill="#9CA3AF" font-family="inherit">out of 100</text></svg><div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="lab" style="text-transform:uppercase;letter-spacing:.08em;font-size:11px">Your score</span><span style="font-size:22px;font-weight:800;color:#F9FAFB;line-height:1.2">${verdict}</span><span class="lab" style="line-height:1.45">Fillers, delivery, structure, pace and timing${s.ai&&s.ai.body?', and body language':''}.</span></div></div>`;
+    window.__scAnim={sc,C}}
+  else if(s.audio&&LS('ahc-key')){h+=`<div class="card" style="flex-direction:row;align-items:center;gap:14px;padding:16px 20px"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="#262C36" stroke-width="7"/></svg><div style="display:flex;flex-direction:column;gap:4px"><span class="lab" style="text-transform:uppercase;letter-spacing:.08em;font-size:11px">Your score</span><span style="font-size:15px;color:#E5E7EB">Appears when the AI check finishes.</span></div></div>`;window.__scAnim=null}else window.__scAnim=null}
   // timeline
   const W=352;const x=t=>(Math.min(d,Math.max(0,t))/d*(W-8)+4).toFixed(1);
   let tl=`<rect x="0" y="30" width="${W}" height="12" rx="6" fill="#262C36"></rect>`;
@@ -1020,6 +1027,9 @@ function renderReport(s){
   h+=imp?`<div style="display:grid;grid-template-columns:52px 1fr 1fr;gap:10px"><button class="btn ghost sm" id="r-del" aria-label="Delete this recording" style="color:#FCA5A5;padding:0">${TRASH_SVG}</button><button class="btn ghost sm" id="r-same">${REP} Same ${s.type==='rw'?'word':'topic'}</button><button class="btn sm" id="r-next">New ${s.type==='rw'?'word':'topic'} ${NXT}</button></div>`
     :`<div class="grid2"><button class="btn ghost sm" id="r-del" style="color:#FCA5A5">${TRASH_SVG} Delete</button><button class="btn sm" id="r-again">Practise again</button></div>`;
   $('#r-body').innerHTML=h;$('#r-body').style.cssText='display:flex;flex-direction:column;gap:16px';
+  {const A=window.__scAnim;if(A){const ring=document.getElementById('sc-ring'),num=document.getElementById('sc-num');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduce){ring.style.transition='none';ring.setAttribute('stroke-dashoffset',(A.C*(1-A.sc/100)).toFixed(1));num.textContent=A.sc}
+    else{requestAnimationFrame(()=>requestAnimationFrame(()=>ring.setAttribute('stroke-dashoffset',(A.C*(1-A.sc/100)).toFixed(1))));const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/1200);num.textContent=Math.round(A.sc*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}}}
   const au=$('#r-audio');
   const seek=t=>{if(!au)return;try{au.currentTime=Math.max(0,t-1.5);au.play().catch(()=>{})}catch(e){}};
   $('#r-body').querySelectorAll('.mk,.jump').forEach(el=>el.addEventListener('click',()=>seek(+el.dataset.t)));
@@ -1228,7 +1238,7 @@ function bindCoach(s){
     speakCoach(txt,()=>{h.dataset.on='';h.lastChild.textContent=' Hear it'})})}
 const englishVoice=pickVoice;
 function speakCoach(txt,onDone){
-  {const av=aiVoiceSel();if(av){try{speechSynthesis.cancel()}catch(e){}playAI(txt,av).then(ok=>{if(ok)onDone();else speakDevice(txt,onDone)}).catch(()=>speakDevice(txt,onDone));return}}
+  {const av=aiVoiceSel();if(av){try{speechSynthesis.cancel()}catch(e){}playAI(txt,av).then(ok=>{if(ok)onDone();else speakDevice(txt,onDone)}).catch(e=>{ttsFailNote(e);speakDevice(txt,onDone)});return}}
   speakDevice(txt,onDone)}
 function speakDevice(txt,onDone){
   const go=()=>{try{speechSynthesis.cancel();const v=englishVoice();
